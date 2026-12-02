@@ -2,6 +2,7 @@ using EventsService.Application.Caching;
 using EventsService.Application.Dto;
 using EventsService.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace EventsService.Tests;
@@ -64,21 +65,6 @@ public class EventServiceCacheTests
     }
 
     [Fact]
-    public async Task GetByIdAsync_OnHit_ReturnsCachedValueWithoutTouchingDb()
-    {
-        using var scope = _provider.CreateScope();
-        var service = Service(scope);
-        var id = Guid.NewGuid();
-        Cache.Seed(CacheKeys.Event(id), new EventResponse { Id = id, Title = "From cache" });
-
-        var result = await service.GetByIdAsync(id);
-
-        Assert.NotNull(result);
-        Assert.Equal("From cache", result!.Title);
-        Assert.Empty(Cache.SetCalls);
-    }
-
-    [Fact]
     public async Task GetByIdAsync_WhenEventNotFound_ReturnsNullAndDoesNotCache()
     {
         using var scope = _provider.CreateScope();
@@ -125,23 +111,6 @@ public class EventServiceCacheTests
         var set = Assert.Single(Cache.SetCalls);
         Assert.Equal(CacheKeys.TopEvents, set.Key);
         Assert.Equal(TimeSpan.FromSeconds(new CacheOptions().TopEventsTtlSeconds), set.Ttl);
-    }
-
-    [Fact]
-    public async Task GetTopAsync_OnHit_ReturnsCachedListWithoutTouchingDb()
-    {
-        using var scope = _provider.CreateScope();
-        var service = Service(scope);
-        Cache.Seed(CacheKeys.TopEvents, new List<EventResponse>
-        {
-            new() { Id = Guid.NewGuid(), Title = "Cached top" }
-        });
-
-        var top = await service.GetTopAsync();
-
-        var item = Assert.Single(top);
-        Assert.Equal("Cached top", item.Title);
-        Assert.Empty(Cache.SetCalls);
     }
 
     [Fact]
@@ -278,5 +247,70 @@ public class EventServiceCacheTests
         Assert.True(await service.ReleaseSeatAsync(created.Id));
 
         AssertEventRemovedTopKept(created.Id);
+    }
+
+    private static EventService CreateSpyService(InMemoryCacheService cache, SpyEventRepository repo) =>
+        new(repo, cache, Options.Create(new CacheOptions()));
+
+    [Fact]
+    public async Task GetByIdAsync_OnHit_ReturnsCachedValueWithoutCallingRepository()
+    {
+        var cache = new InMemoryCacheService();
+        var repo = new SpyEventRepository();
+        var service = CreateSpyService(cache, repo);
+        var id = Guid.NewGuid();
+        cache.Seed(CacheKeys.Event(id), new EventResponse { Id = id, Title = "From cache" });
+
+        var result = await service.GetByIdAsync(id);
+
+        Assert.NotNull(result);
+        Assert.Equal("From cache", result!.Title);
+        Assert.Equal(0, repo.GetByIdCalls);
+        Assert.Empty(cache.SetCalls);
+    }
+
+    [Fact]
+    public async Task GetTopAsync_OnHit_ReturnsCachedListWithoutCallingRepository()
+    {
+        var cache = new InMemoryCacheService();
+        var repo = new SpyEventRepository();
+        var service = CreateSpyService(cache, repo);
+        cache.Seed(CacheKeys.TopEvents, new List<EventResponse>
+        {
+            new() { Id = Guid.NewGuid(), Title = "Cached top" }
+        });
+
+        var top = await service.GetTopAsync();
+
+        var item = Assert.Single(top);
+        Assert.Equal("Cached top", item.Title);
+        Assert.Equal(0, repo.GetTopCalls);
+        Assert.Empty(cache.SetCalls);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_OnMiss_PassesCancellationTokenToRepository()
+    {
+        var repo = new SpyEventRepository();
+        var service = CreateSpyService(new InMemoryCacheService(), repo);
+        using var cts = new CancellationTokenSource();
+
+        await service.GetByIdAsync(Guid.NewGuid(), cts.Token);
+
+        Assert.Equal(1, repo.GetByIdCalls);
+        Assert.Equal(cts.Token, repo.GetByIdToken);
+    }
+
+    [Fact]
+    public async Task GetTopAsync_OnMiss_PassesCancellationTokenToRepository()
+    {
+        var repo = new SpyEventRepository();
+        var service = CreateSpyService(new InMemoryCacheService(), repo);
+        using var cts = new CancellationTokenSource();
+
+        await service.GetTopAsync(cts.Token);
+
+        Assert.Equal(1, repo.GetTopCalls);
+        Assert.Equal(cts.Token, repo.GetTopToken);
     }
 }

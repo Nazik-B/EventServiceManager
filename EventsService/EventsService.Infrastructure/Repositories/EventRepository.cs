@@ -54,11 +54,11 @@ public sealed class EventRepository : IEventRepository
         return (items, totalCount);
     }
 
-    public Task<Event?> GetByIdAsync(Guid id)
+    public Task<Event?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return _dbContext.Events
             .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.Id == id);
+            .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
     }
 
     public Task<Event?> GetByIdTrackedAsync(Guid id, CancellationToken cancellationToken = default)

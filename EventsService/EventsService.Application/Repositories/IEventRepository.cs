@@ -11,7 +11,7 @@ public interface IEventRepository
         int page,
         int pageSize);
 
-    Task<Event?> GetByIdAsync(Guid id);
+    Task<Event?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Event?> GetByIdTrackedAsync(Guid id, CancellationToken cancellationToken = default);
 

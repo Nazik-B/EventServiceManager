@@ -32,17 +32,17 @@ public class EventsController : ControllerBase
 
     // GET /events/top
     [HttpGet("top")]
-    public async Task<IActionResult> GetTop()
+    public async Task<IActionResult> GetTop(CancellationToken cancellationToken)
     {
-        var result = await _eventService.GetTopAsync();
+        var result = await _eventService.GetTopAsync(cancellationToken);
         return Ok(result);
     }
 
     // GET /events/{id}
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetById(Guid id)
+    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var eventItem = await _eventService.GetByIdAsync(id);
+        var eventItem = await _eventService.GetByIdAsync(id, cancellationToken);
         if (eventItem is null)
         {
             throw new NotFoundException($"Event with id {id} was not found");

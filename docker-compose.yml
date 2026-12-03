@@ -126,6 +126,7 @@ services:
         condition: service_healthy
     environment:
       <<: *jwt
+      Otlp__Endpoint: http://jaeger:4317
       ConnectionStrings__DefaultConnection: Host=users-db;Port=5432;Database=users;Username=postgres;Password=postgres;GSS Encryption Mode=Disable
     ports:
       - "5003:8080"
@@ -146,6 +147,7 @@ services:
         condition: service_healthy
     environment:
       <<: *jwt
+      Otlp__Endpoint: http://jaeger:4317
       ConnectionStrings__DefaultConnection: Host=events-db;Port=5432;Database=events;Username=postgres;Password=postgres;GSS Encryption Mode=Disable
       ConnectionStrings__Redis: redis:6379,abortConnect=false
       Kafka__BootstrapServers: kafka:29092
@@ -167,12 +169,41 @@ services:
         condition: service_healthy
     environment:
       <<: *jwt
+      Otlp__Endpoint: http://jaeger:4317
       Kafka__BootstrapServers: kafka:29092
       ConnectionStrings__DefaultConnection: Host=bookings-db;Port=5432;Database=bookings;Username=postgres;Password=postgres;GSS Encryption Mode=Disable
     ports:
       - "5002:8080"
 
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: eventapi-prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.56
+    container_name: eventapi-jaeger
+    ports:
+      - "16686:16686"   # UI
+      - "4317:4317"     # OTLP gRPC
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: eventapi-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+
 volumes:
+  grafana-data:
   events-db-data:
   users-db-data:
   bookings-db-data:

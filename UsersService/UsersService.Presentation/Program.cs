@@ -8,8 +8,14 @@ using UsersService.Application.Abstractions;
 using UsersService.Infrastructure;
 using UsersService.Infrastructure.Security;
 using UsersService.Presentation.Middleware;
+using Serilog;
+using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((ctx, cfg) =>
+    cfg.ReadFrom.Configuration(ctx.Configuration)
+       .WriteTo.Console(new CompactJsonFormatter()));
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>

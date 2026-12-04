@@ -383,6 +383,36 @@ docker compose logs events-service | Select-String "Reserved"
 
 Клиентские ошибки (4xx) пишутся в лог на уровне `Warning`, серверные (5xx) — на уровне `Error`.
 
+## Наблюдаемость
+
+В `docker-compose.yml` добавлен стек наблюдаемости: Prometheus (метрики), Jaeger (трейсы) и Grafana (дашборды).
+
+| Компонент | Адрес | Назначение |
+|---|---|---|
+| Prometheus | http://localhost:9090 | Сбор метрик с `/metrics` всех трёх сервисов |
+| Jaeger | http://localhost:16686 | Просмотр распределённых трейсов (OTLP gRPC, порт 4317) |
+| Grafana | http://localhost:3000 | Дашборд `Services Overview` (логин `admin`) |
+
+### Метрики
+Каждый сервис отдаёт метрики на `GET /metrics` (порты 5001, 5002, 5003). Prometheus опрашивает их по адресам `events-service:8080`, `bookings-service:8080`, `users-service:8080`. Основная метрика: `http_server_request_duration_seconds`.
+
+### Трейсы
+Сервисы отправляют трейсы по OTLP на `http://jaeger:4317`. В Jaeger выберите сервис и нажмите **Find Traces**.
+
+### Логи
+Serilog пишет структурированные JSON-логи в консоль контейнера: `docker compose logs bookings-service`. В записи запроса есть идентификаторы трейса (`@tr`) и спана (`@sp`), по ним лог связывается с трейсом в Jaeger.
+
+### Дашборд Grafana
+Источник данных и дашборд создаются автоматически (provisioning, папка `grafana/`). Панели: `Throughput (RPS)`, `Active requests`, `Latency p95`.
+
+### Скриншоты
+
+![Prometheus targets](docs/images/prometheus-targets.png)
+
+![Trace in Jaeger](docs/images/jaeger-trace.png)
+
+![Grafana Services Overview](docs/images/grafana-dashboard.png)о
+
 ## Тесты
 
 В каждом сервисе два проекта: `*.Tests` (unit-тесты на InMemory, без Docker) и `*.IntegrationTests` (PostgreSQL в Testcontainers, нужен запущенный Docker). Интеграционные тесты поднимают приложение через `WebApplicationFactory<Program>`; в тестах Events hosted-сервисы Kafka отключены, подписчик проверяется отдельно unit-тестами `BookingConfirmedHandler`.

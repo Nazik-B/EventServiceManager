@@ -60,40 +60,40 @@ public class EventService : IEventService
         };
     }
 
-    public async Task<EventResponse?> GetByIdAsync(Guid id)
+    public async Task<EventResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var key = CacheKeys.Event(id);
 
-        var cached = await _cache.GetAsync<EventResponse>(key);
+        var cached = await _cache.GetAsync<EventResponse>(key, cancellationToken);
         if (cached is not null)
         {
             return cached;
         }
 
-        var eventItem = await _eventRepository.GetByIdAsync(id);
+        var eventItem = await _eventRepository.GetByIdAsync(id, cancellationToken);
         if (eventItem is null)
         {
             return null;
         }
 
         var response = MapToResponse(eventItem);
-        await _cache.SetAsync(key, response, TimeSpan.FromSeconds(_cacheOptions.EventTtlSeconds));
+        await _cache.SetAsync(key, response, TimeSpan.FromSeconds(_cacheOptions.EventTtlSeconds), cancellationToken);
 
         return response;
     }
 
-    public async Task<IReadOnlyList<EventResponse>> GetTopAsync()
+    public async Task<IReadOnlyList<EventResponse>> GetTopAsync(CancellationToken cancellationToken = default)
     {
-        var cached = await _cache.GetAsync<List<EventResponse>>(CacheKeys.TopEvents);
+        var cached = await _cache.GetAsync<List<EventResponse>>(CacheKeys.TopEvents, cancellationToken);
         if (cached is not null)
         {
             return cached;
         }
 
-        var items = await _eventRepository.GetTopBySalesAsync(TopEventsCount);
+        var items = await _eventRepository.GetTopBySalesAsync(TopEventsCount, cancellationToken);
         var response = items.Select(MapToResponse).ToList();
 
-        await _cache.SetAsync(CacheKeys.TopEvents, response, TimeSpan.FromSeconds(_cacheOptions.TopEventsTtlSeconds));
+        await _cache.SetAsync(CacheKeys.TopEvents, response, TimeSpan.FromSeconds(_cacheOptions.TopEventsTtlSeconds), cancellationToken);
 
         return response;
     }

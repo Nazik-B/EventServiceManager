@@ -126,7 +126,7 @@ Redis не является обязательной зависимостью. �
 | `Cache__EventTtlSeconds` (`Cache:EventTtlSeconds`, по умолчанию 300) | TTL ключа `event:{id}`. |
 | `Cache__TopEventsTtlSeconds` (`Cache:TopEventsTtlSeconds`, по умолчанию 60) | TTL ключа `events:top10`. |
 
-Сервис `redis` в `docker-compose.yml`: образ `redis:7-alpine`, порт `6379`, без сохранения данных на диск, лимит памяти 128 МБ с вытеснением давно не использованных ключей (`allkeys-lru`). Events стартует после готовности Redis, но продолжает работать, если Redis позже остановится.
+Сервис `redis` в `docker-compose.yml`: образ `redis:7.2-alpine`, порт `6379`, без сохранения данных на диск, лимит памяти 128 МБ с вытеснением давно не использованных ключей (`allkeys-lru`). Events стартует после готовности Redis, но продолжает работать, если Redis позже остановится.
 
 Состояние кеша можно посмотреть так:
 
@@ -382,6 +382,36 @@ docker compose logs events-service | Select-String "Reserved"
 | 500 | Непредвиденные ошибки |
 
 Клиентские ошибки (4xx) пишутся в лог на уровне `Warning`, серверные (5xx) — на уровне `Error`.
+
+## Наблюдаемость
+
+В `docker-compose.yml` добавлен стек наблюдаемости: Prometheus (метрики), Jaeger (трейсы) и Grafana (дашборды).
+
+| Компонент | Адрес | Назначение |
+|---|---|---|
+| Prometheus | http://localhost:9090 | Сбор метрик с `/metrics` всех трёх сервисов |
+| Jaeger | http://localhost:16686 | Просмотр распределённых трейсов (OTLP gRPC, порт 4317) |
+| Grafana | http://localhost:3000 | Дашборд `Services Overview` (логин `admin`) |
+
+### Метрики
+Каждый сервис отдаёт метрики на `GET /metrics` (порты 5001, 5002, 5003). Prometheus опрашивает их по адресам `events-service:8080`, `bookings-service:8080`, `users-service:8080`. Основная метрика: `http_server_request_duration_seconds`.
+
+### Трейсы
+Сервисы отправляют трейсы по OTLP на `http://jaeger:4317`. В Jaeger выберите сервис и нажмите **Find Traces**.
+
+### Логи
+Serilog пишет структурированные JSON-логи в консоль контейнера: `docker compose logs bookings-service`. В записи запроса есть идентификаторы трейса (`@tr`) и спана (`@sp`), по ним лог связывается с трейсом в Jaeger.
+
+### Дашборд Grafana
+Источник данных и дашборд создаются автоматически (provisioning, папка `grafana/`). Панели: `Throughput (RPS)`, `Active requests`, `Latency p95`.
+
+### Скриншоты
+
+![Prometheus targets](docs/images/prometheus-targets.png)
+
+![Trace in Jaeger](docs/images/jaeger-trace.png)
+
+![Grafana Services Overview](docs/images/grafana-dashboard.png)о
 
 ## Тесты
 

@@ -11,9 +11,9 @@ public interface IEventService
         int page,
         int pageSize);
 
-    Task<EventResponse?> GetByIdAsync(Guid id);
+    Task<EventResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<EventResponse>> GetTopAsync();
+    Task<IReadOnlyList<EventResponse>> GetTopAsync(CancellationToken cancellationToken = default);
 
     Task<EventResponse> CreateAsync(CreateEventRequest request);
 
